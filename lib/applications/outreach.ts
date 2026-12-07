@@ -107,8 +107,9 @@ export async function recordOutreachResult(db: PrivateDb, token: string, id: str
   return withWorker(db, token, options, async (tx, worker, now) => {
     const [row] = await tx.select().from(outreach).where(and(eq(outreach.ownerId, worker.ownerId), eq(outreach.id, id)));
     if (!row) fail(404, 'NOT_FOUND', 'Message not found.');
-    // A confirmed send still counts when its report arrives after the row timed out as unconfirmed.
-    const late = input.outcome === 'sent' && row.state === 'failed' && row.reason === 'send_unconfirmed';
+    // A confirmed send still counts when its report arrives late: after the row timed out as unconfirmed, or after the
+    // applicant reopened, re-approved or skipped it meanwhile.
+    const late = input.outcome === 'sent' && row.state !== 'sending' && row.state !== 'sent';
     if (row.state !== 'sending' && !late) return { state: row.state };
     const set = input.outcome === 'sent' ? { state: 'sent' as const, reason: 'sent_by_worker', sentAt: now, threadUrl: input.threadUrl }
       : input.outcome === 'unknown' ? { state: 'failed' as const, reason: 'send_unconfirmed' }

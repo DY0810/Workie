@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, asc, eq, gte, notInArray, or, sql } from 'drizzle-orm';
 import type { PrivateDb } from '../private-db/index.ts';
-import { applicationRuns, applications, workers } from '../private-db/schema.ts';
+import { applicationRuns, applications, applicationSubmissions, workers } from '../private-db/schema.ts';
 import { insertRun } from './runs.ts';
 import { dailyStartInstant } from './schedule.ts';
 import { isTerminalState, isWaitingState, SAFE_STAGES, type SafeStage } from './state.ts';
@@ -15,6 +15,15 @@ import {
   withWorker, appScope, releaseApplication, liveRun, leaseOf, clockResponse, one, fail,
   WorkerError, type WorkerOptions, type WorkerTx, type WorkerRow, type ApplicationRow,
 } from './worker-store.ts';
+
+/**
+ * When an unconfirmed submission is next leased for reconciliation: a quarter of the submission's age, between one lease
+ * and 6 hours (one lease when its start is unknown).
+ * A fresh one replays a kept receipt within minutes; weeks-old rows nobody resolved stop costing writes every few minutes.
+ */
+export function reconcileWait(now: number, submittedAt: number | null) {
+  return Math.min(6 * 60 * 60_000, Math.max(LEASE_MS, Math.floor((now - (submittedAt ?? now)) / 4)));
+}
 
 export async function checkedLease(tx: WorkerTx, worker: WorkerRow, ref: LeaseRef, now: number) {
   const [app] = await tx.select().from(applications).where(and(appScope(worker.ownerId, ref.applicationId), eq(applications.workerId, worker.id)));
@@ -36,7 +45,10 @@ export async function pollWorker(db: PrivateDb, token: string, input: PollReques
       if (app.workerId === worker.id && app.state === 'submission_unknown') {
         // A new poll abandons this read-only assignment; heartbeat retains it instead.
         const released = await releaseApplication(tx, app, 'reconciliation_deferred');
-        one(await tx.update(applications).set({ availableAt: now + LEASE_MS }).where(and(
+        // Aged from the submission itself: an application can wait days on answers before it is submitted.
+        const [intent] = await tx.select({ createdAt: applicationSubmissions.createdAt }).from(applicationSubmissions)
+          .where(and(eq(applicationSubmissions.ownerId, worker.ownerId), eq(applicationSubmissions.applicationId, app.id)));
+        one(await tx.update(applications).set({ availableAt: now + reconcileWait(now, intent?.createdAt ?? null) }).where(and(
           appScope(worker.ownerId, app.id), eq(applications.revision, released.revision),
           eq(applications.fence, released.fence),
         )).returning());

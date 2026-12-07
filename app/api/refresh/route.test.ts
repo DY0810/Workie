@@ -101,6 +101,18 @@ describe('hosted refresh', () => {
     expect(await (await GET(request)).json()).toMatchObject({ request: { status: 'succeeded' }, queued: false });
   });
 
+  it('lets a finished cycle stand for 15 minutes, so the public button cannot chain cycles', async () => {
+    vi.stubEnv('WORKIE_GH_TOKEN', 'test-only');
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetch);
+    await POST(new Request(url, { method: 'POST' }));
+    await finishRequest(state.db!, (await claimRequest(state.db!))!, null);
+    const again = await (await POST(new Request(url, { method: 'POST' }))).json();
+    expect(again).toMatchObject({ dispatch: 'coalesced', request: { status: 'succeeded' } });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(state.db!.select().from(refreshRequests).all()).toHaveLength(1);
+  });
+
   it('retains a queued request when dispatch fails', async () => {
     vi.stubEnv('WORKIE_GH_TOKEN', 'test-only');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 403 })));

@@ -176,6 +176,12 @@ describe('outreach sending', () => {
     await expect(approve(expired, 'd-co')).rejects.toMatchObject({ status: 409, code: 'ALREADY_MESSAGED' });
     // The worker's confirmation still lands when it arrives late.
     expect(await report(unconfirmed, { outcome: 'sent', threadUrl: null })).toEqual({ state: 'sent' });
+    // ...even after the applicant reopened it meanwhile, so it is never approved and sent a second time.
+    const reopened = await approved('Reopen Co');
+    await claim(reopened);
+    expect(await report(reopened, { outcome: 'unknown' })).toEqual({ state: 'failed' });
+    await commandOutreach(db, 'alice', reopened, { action: 'reopen' }, options);
+    expect(await report(reopened, { outcome: 'sent', threadUrl: null })).toEqual({ state: 'sent' });
   });
 
   it('treats a message the worker never reported on as possibly sent, and stops at the daily cap', async () => {
@@ -235,6 +241,11 @@ describe('outreach message', () => {
   it('keeps one URL per LinkedIn profile', () => {
     expect(LinkedinProfileSchema.parse('https://linkedin.com/in/Sam-Fixture-123/?miniProfileUrn=x')).toBe('https://www.linkedin.com/in/sam-fixture-123');
     expect(LinkedinProfileSchema.safeParse('https://www.linkedin.com/company/fixture').success).toBe(false);
+    // One person, however the handle was percent-encoded or cased; a broken escape or an encoded slash is not a handle.
+    expect(LinkedinProfileSchema.parse('https://www.linkedin.com/in/%6Aohn-Fixture')).toBe('https://www.linkedin.com/in/john-fixture');
+    expect(LinkedinProfileSchema.parse('https://www.linkedin.com/in/Jos%C3%A9-fixture')).toBe(LinkedinProfileSchema.parse('https://www.linkedin.com/in/josé-fixture'));
+    expect(LinkedinProfileSchema.safeParse('https://www.linkedin.com/in/%E0%A4%A').success).toBe(false);
+    expect(LinkedinProfileSchema.safeParse('https://www.linkedin.com/in/a%2Fb').success).toBe(false);
     expect(LinkedinProfileSchema.safeParse('https://evil.example/in/sam').success).toBe(false);
   });
 });

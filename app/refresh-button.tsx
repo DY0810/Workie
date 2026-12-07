@@ -95,7 +95,9 @@ export function RefreshButton({ hosted }: { hosted?: boolean }) {
     const requestId = initial.request.id;
     setNote(initial.dispatch === 'started'
       ? 'cloud run requested'
-      : initial.request.status === 'running'
+      : initial.request.status === 'succeeded'
+        ? 'already refreshed in the last 15 minutes'
+        : initial.request.status === 'running'
         ? 'cloud refresh is running'
         : 'queued for the next cloud run; the schedule can be delayed');
     const askedAt = Date.now();

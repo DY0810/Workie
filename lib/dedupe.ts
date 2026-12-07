@@ -188,7 +188,7 @@ interface Group {
 }
 
 /** A URL only if it is one a browser may navigate to: http(s), nothing else. */
-function httpUrl(value: string | null | undefined): string | null {
+export function httpUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const { protocol } = new URL(value);

@@ -6,7 +6,10 @@ export const OUTREACH_STATES = ['draft', 'approved', 'sending', 'sent', 'skipped
 export const LinkedinProfileSchema = z.string().trim().max(400).transform((value, context) => {
   const match = /^https:\/\/(?:www\.)?linkedin\.com\/in\/([^/?#\s]{1,200})\/?(?:[?#].*)?$/i.exec(value);
   if (!match) { context.addIssue({ code: 'custom', message: 'Not a LinkedIn profile URL.' }); return z.NEVER; }
-  return `https://www.linkedin.com/in/${match[1].toLowerCase()}`;
+  let handle: string;
+  try { handle = decodeURIComponent(match[1]).normalize('NFC').toLowerCase(); } catch { handle = ''; }
+  if (!handle || /[/?#\s]/.test(handle)) { context.addIssue({ code: 'custom', message: 'Not a LinkedIn profile URL.' }); return z.NEVER; }
+  return `https://www.linkedin.com/in/${encodeURIComponent(handle)}`;
 });
 export const OutreachPersonSchema = z.strictObject({
   name: z.string().trim().min(1).max(120), title: z.string().trim().max(300).nullable(), url: LinkedinProfileSchema,
