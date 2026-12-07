@@ -299,7 +299,7 @@ function RecruitersPanel({ posting }: { posting: PostingDetail }) {
                         <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
                       </a>
                     ) : null}
-                    {person.email ? <a href={`mailto:${person.email}`} className="link">{person.email}</a> : null}
+                    {person.email && /^[^\s@:/?#]+@[^\s@:/?#]+$/.test(person.email) ? <a href={`mailto:${person.email}`} className="link">{person.email}</a> : null}
                   </span>
                 </li>
               ))}

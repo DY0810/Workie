@@ -29,7 +29,9 @@ export function linkedinSearches(company: string): RecruiterSearch[] {
 function linkedinUrl(value: string | null | undefined): string | null {
   const v = value?.trim();
   if (!v) return null;
-  return /^https?:\/\//.test(v) ? v : `https://www.linkedin.com/in/${encodeURIComponent(v)}`;
+  if (!/^https?:\/\//.test(v)) return `https://www.linkedin.com/in/${encodeURIComponent(v)}`;
+  // Rendered as a link: only a LinkedIn page, never another host Hunter happens to return.
+  try { return /(^|\.)linkedin\.com$/.test(new URL(v).hostname) ? v : null; } catch { return null; }
 }
 
 const HunterSchema = z.object({ data: z.object({

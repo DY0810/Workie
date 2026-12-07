@@ -225,7 +225,7 @@ describe('Phase 3 real route handlers over loopback with household auth', () => 
     expect((await db.select().from(outreach).where(eq(outreach.id, id)))[0]).toMatchObject({ state: 'sent', threadUrl: sent.threadUrl });
   });
 
-  it('PIN rotation revokes workers and pauses leases, while browser sessions stay valid', async () => {
+  it('PIN rotation revokes workers, pauses leases and signs browsers out', async () => {
     const worker = await paired();
     const run = await running(worker.workerId);
     const lease = p.PollResponseSchema.parse(await (await poll(worker.token)).json()).lease!;
@@ -240,7 +240,8 @@ describe('Phase 3 real route handlers over loopback with household auth', () => 
     expect((await db.select().from(applications))[0].leaseUntil).toBeNull();
     expect((await db.select().from(workers))[0].revokedAt).not.toBeNull();
     expect((await db.select().from(workerPairings))[0].revokedAt).not.toBeNull();
-    expect((await http('/api/workers', undefined, bob.cookie)).status).toBe(200);
+    // A cookie copied before the change must not outlive it.
+    expect((await http('/api/workers', undefined, bob.cookie)).status).toBe(401);
   });
   it('PIN rotation also invalidates pending pairing grants', async () => {
     const worker = await paired();

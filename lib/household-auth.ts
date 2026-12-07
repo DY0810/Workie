@@ -61,7 +61,8 @@ function cookieName(config: HouseholdConfig) {
 }
 
 function signature(config: HouseholdConfig, value: string) {
-  return createHmac('sha256', config.secret).update(value).digest('base64url');
+  // The passcode is signed in, so changing it signs every browser out (workers are bound to it already).
+  return createHmac('sha256', config.secret).update(`${config.passcode}\0${value}`).digest('base64url');
 }
 
 function sameSecret(a: string, b: string, key: string) {
@@ -147,13 +148,16 @@ export async function switchHouseholdApplicant(request: Request, ownerId: string
   return { applicant: { ownerId: target.ownerId, email: target.email, name: target.name }, cookie: householdSessionCookie(config, target.id) };
 }
 
-async function attemptAllowed(request: Request, db: PrivateDb, config: HouseholdConfig, now = Date.now()) {
+/** The caller's address, keyed so raw IPs are never stored. Vercel sets the header; a client cannot. */
+export function clientKey(request: Request, secret: string) {
   const forwarded = process.env.VERCEL ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() : 'local';
-  const client = createHmac('sha256', config.secret).update(forwarded || 'unknown').digest('hex');
-  // Count both before deciding, so a blocked IP still counts toward the household-wide cap.
-  const local = await countRequest(db, `household-pin:ip:${client}`, 15 * 60_000, now) <= 5;
-  const global = await countRequest(db, 'household-pin:global', 24 * 60 * 60_000, now) <= 25;
-  return local && global;
+  return createHmac('sha256', secret).update(forwarded || 'unknown').digest('hex');
+}
+
+async function attemptAllowed(request: Request, db: PrivateDb, config: HouseholdConfig, now = Date.now()) {
+  // Household-wide first, so a blocked address still counts toward it, and a capped day adds no row per new address.
+  if (await countRequest(db, 'household-pin:global', 24 * 60 * 60_000, now) > 25) return false;
+  return await countRequest(db, `household-pin:ip:${clientKey(request, config.secret)}`, 15 * 60_000, now) <= 5;
 }
 
 export async function unlockHousehold(request: Request, passcode: string, requested: HouseholdProfileId, db = getPrivateDb(), config = readHouseholdConfig()) {

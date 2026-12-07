@@ -2,6 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { lookupApplicant, privateJson, privateResponse } from '../applicant-access.ts';
+import { clientKey, readHouseholdConfig } from '../household-auth.ts';
 import { countRequest, getPrivateDb } from '../private-db/index.ts';
 import { getDiscoveryCorpus } from './discovery-corpus.ts';
 import { assertExpectedApplicant, ApplicantPreconditionError } from './applicant-precondition.ts';
@@ -141,7 +142,8 @@ export async function workerEndpoint(request: Request, action: 'pair' | 'poll' |
     const db = getPrivateDb(), options: WorkerOptions = {};
     const token = request.headers.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1] ?? '';
     let workerOwnerId: string | undefined;
-    if (action === 'pair') await limit('private-worker-pair', 30);
+    // Per address: one shared bucket let any stranger hold real pairing at 429. A grant is 256 bits, so this only bounds writes.
+    if (action === 'pair') await limit(`private-worker-pair:${clientKey(request, readHouseholdConfig().secret)}`, 30);
     else {
       // Authentication runs before allocating a bucket, so arbitrary tokens cannot grow it.
       const worker = await withWorker(db, token, options, async (_tx, row) => ({ id: row.id, ownerId: row.ownerId }));

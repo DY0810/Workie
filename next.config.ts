@@ -8,6 +8,9 @@ const documentParserTrace = [
   './node_modules/yauzl/**', './node_modules/pend/**', './node_modules/sax/**',
 ];
 
+// Matched against the whole header, case by case: header conditions take no regex flags.
+const CRAWLER_AGENT = '.*(?:[Bb][Oo][Tt]|[Cc][Rr][Aa][Ww][Ll]|[Ss][Pp][Ii][Dd][Ee][Rr]|[Ee]xternal(?:agent|hit|fetcher)).*';
+
 const nextConfig: NextConfig = {
   // Next 15 dev/build use default webpack until libSQL native-loader tracing is
   // qualified with Turbopack (vercel/next.js#82881); keep both file and HTTP clients.
@@ -55,7 +58,9 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'no-referrer' },
         ],
       },
-      { source: '/', headers: [edge] },
+      // Not for crawlers: the board answers them with not-found on filtered views, and the CDN key has no user agent,
+      // so a cached crawler reply would be served to everyone on that URL. (Keep the pattern in step with CRAWLER in app/page.tsx.)
+      { source: '/', missing: [{ type: 'header', key: 'user-agent', value: CRAWLER_AGENT }], headers: [edge] },
       { source: '/api/postings/:id', headers: [edge] },
     ];
   },

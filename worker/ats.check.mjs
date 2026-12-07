@@ -1063,6 +1063,9 @@ test('a long Lever list takes the one option a typed name matches', () => {
   assert.equal(matchOption(schools, 'other'), 'Other (School Not Listed)');
   assert.equal(matchOption(schools, 'University of'), undefined);
   assert.equal(matchOption(schools, ''), undefined);
+  // A loose match is a whole word of 4+ characters: "US" never picks "US Virgin Islands", "Russ" never "Russian Federation".
+  assert.equal(matchOption(['United States', 'US Virgin Islands'], 'US'), undefined);
+  assert.equal(matchOption(['Russian Federation', 'Other'], 'Russ'), undefined);
 });
 
 // Palantir's live label (2026-10): a long university list with an instruction after the question.

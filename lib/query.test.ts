@@ -401,6 +401,9 @@ describe('rows that must never render', () => {
     expect(detail?.remotiveSourceUrl).toBe(sourceUrl);
     expect(detail?.canonicalUrl).toBe(original?.canonicalUrl);
     expect(detail?.canonicalUrl).not.toBe(sourceUrl);
+    // Scraped data the drawer renders as a link: anything but http(s) is dropped.
+    db.update(postingSources).set({ sourceUrl: 'javascript:alert(1)' }).where(eq(postingSources.sourceUrl, sourceUrl)).run();
+    expect((await getPostingDetail(db, id, NOW))?.remotiveSourceUrl).toBeNull();
   });
 
   it('a tab never shows the other track', async () => {

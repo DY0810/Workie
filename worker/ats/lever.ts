@@ -83,7 +83,8 @@ export function matchOption(options: string[], value: string, loose = true) {
   if (options.includes(value) || !key) return options.includes(value) ? value : undefined;
   const equal = options.filter(option => nameKey(option) === key);
   if (equal.length || !loose) return equal.length === 1 ? equal[0] : undefined;
-  const containing = options.filter(option => nameKey(option).includes(key));
+  if (key.length < 4) return undefined;
+  const containing = options.filter(option => ` ${nameKey(option)} `.includes(` ${key} `));
   return containing.length === 1 ? containing[0] : undefined;
 }
 

@@ -9,7 +9,7 @@
  */
 
 import { and, asc, count, desc, eq, gte, inArray, isNull, like, notInArray, or, sql, type SQL } from 'drizzle-orm';
-import { cutoffTimestamp } from './dedupe.ts';
+import { cutoffTimestamp, httpUrl } from './dedupe.ts';
 import { driver, type ReadDb } from './db/index.ts';
 import { postings, postingSources } from './db/schema.ts';
 import { GEO_TIER } from './geo.ts';
@@ -292,7 +292,7 @@ export async function outsideTargetLocations(
 
 /** Drawer-only fields. The one route handler serves exactly this shape. */
 export async function getPostingDetail(db: ReadDb, id: number, now: number = Date.now()) {
-  return (
+  const row = (
     (await driver(db)
       .select({
         id: postings.id,
@@ -318,6 +318,8 @@ export async function getPostingDetail(db: ReadDb, id: number, now: number = Dat
       .where(and(eq(postings.id, id), ...visible(now)))
       .get()) ?? null
   );
+  // The drawer renders it as a link, and it comes from a scraped feed: only http(s).
+  return row && { ...row, remotiveSourceUrl: httpUrl(row.remotiveSourceUrl) };
 }
 
 export type PostingDetail = NonNullable<Awaited<ReturnType<typeof getPostingDetail>>>;

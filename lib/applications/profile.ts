@@ -4,10 +4,17 @@ export const PROFILE_SCHEMA_VERSION = 1 as const;
 export const FACT_STATES = ['unknown', 'declined', 'not_applicable', 'candidate', 'confirmed'] as const;
 const id = z.uuid();
 const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
-const short = z.string().trim().min(1).max(300);
-const prose = z.string().trim().min(1).max(4000);
+// Characters nobody means to type (controls, bidi overrides, zero-width space, BOM, broken surrogates): they reach employer
+// forms invisibly and break exact matches. ZWJ/ZWNJ stay, since some scripts need them.
+const INVISIBLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+export const cleanText = (value: string) => value.replace(INVISIBLE, '').normalize('NFC');
+/** One line: a pasted newline or tab in a name or address would fail the typed-value check on the employer's input. */
+export const cleanLine = (value: string) => cleanText(value).replace(/[\t\r\n]+/g, ' ');
+const short = z.string().transform(cleanLine).pipe(z.string().trim().min(1).max(300));
+const prose = z.string().transform(cleanText).pipe(z.string().trim().min(1).max(4000));
 const country = z.string().regex(/^[A-Z]{2}$/);
-const url = z.url({ protocol: /^https?$/ }).max(2048);
+// The URL parser drops tabs and newlines, so the stored text would differ from what the form keeps.
+const url = z.string().transform((value) => value.replace(/[\t\r\n]/g, '').trim()).pipe(z.url({ protocol: /^https?$/ }).max(2048));
 const strings = z.array(short).max(100);
 export const PreciseDateSchema = z.discriminatedUnion('precision', [
   z.strictObject({ precision: z.literal('year'), value: z.string().regex(/^(19|20|21)\d{2}$/) }),

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FactScopeSchema, PreciseDateSchema, ProvenanceSchema } from './profile.ts';
+import { cleanText, FactScopeSchema, PreciseDateSchema, ProvenanceSchema } from './profile.ts';
 import { CheckpointSchema, count, hash, identity, revision, uuid } from './worker-protocol.ts';
 
 const label = z.string().min(1).max(300), prose = z.string().min(1).max(4000);
@@ -61,7 +61,7 @@ export const QuestionDescriptorSchema = z.strictObject({
   }
 });
 export const AnswerValueSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('text'), value: z.string().max(4000) }),
+  z.strictObject({ type: z.literal('text'), value: z.string().transform(cleanText).pipe(z.string().max(4000)) }),
   z.strictObject({ type: z.literal('choice'), value: label }),
   z.strictObject({ type: z.literal('choices'), value: z.array(label).max(100) }),
   z.strictObject({ type: z.literal('boolean'), value: z.boolean() }),
@@ -159,7 +159,7 @@ export function validQuestionAnswer(q: QuestionDescriptor, a: AnswerValue, allow
   if (a.type === 'blank') return !q.required && f.allowBlank && allowOptional;
   if (a.type === 'decline') return f.declineValue === a.value && allowOptional;
   if (f.type === 'text' || f.type === 'textarea') return a.type === 'text' &&
-    a.value.length >= f.minLength && a.value.length <= f.maxLength && a.value.trim().length > 0 &&
+    a.value.length >= f.minLength && a.value.length <= f.maxLength && a.value.trim().length > 0 && !(f.type === 'text' && /[\r\n]/.test(a.value)) &&
     (f.format === 'plain' || (f.format === 'email' ? z.email().safeParse(a.value).success : z.url({ protocol: /^https?$/ }).safeParse(a.value).success));
   if ('options' in f) {
     const values = a.type === 'choice' && f.type !== 'multiselect' ? [a.value] :

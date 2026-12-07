@@ -27,10 +27,10 @@ after(async () => {
   for (const directory of directories) await rm(directory, { recursive: true, force: true });
 });
 
-async function structuredLedgerFor(suffix) {
+async function structuredLedgerFor(suffix, clock) {
   const directory = await mkdtemp(join(tmpdir(), `structured-provider-${suffix}-`));
   directories.push(directory);
-  return structuredBudgetLedger(await privateStore(directory, { ...scope, workerId: `${scope.workerId}:structured` }));
+  return structuredBudgetLedger(await privateStore(directory, { ...scope, workerId: `${scope.workerId}:structured` }), clock);
 }
 
 function assertProviderCode(action, code) {
@@ -226,6 +226,16 @@ test("compatible provider fails closed for unknown cost, tool calls, truncation,
     await assert.rejects(provider.generate({ task: "classify_question", question: "Question", allowedLabels: ["yes", "no"] }), /PROVIDER_INVALID_RESPONSE/);
   }
   assertProviderCode(() => createStructuredProvider({ ...base, endpoint: "http://127.0.0.1:9000/v1/chat/completions" }), "REMOTE_PROVIDER_ENDPOINT_INVALID");
+});
+
+test("a reservation that never settles (a crash mid-call) counts as spent", async () => {
+  let now = Date.parse("2026-12-07T12:00:00Z");
+  const ledger = await structuredLedgerFor("expired", () => now);
+  const limits = { perRequestMicros: 6, perRunMicros: 10, perDayMicros: 10 };
+  await ledger.reserve(5, limits, "run");
+  now += 11 * 60_000;
+  await assert.rejects(ledger.reserve(6, limits, "run"), /PROVIDER_BUDGET_EXCEEDED/);
+  await ledger.reserve(5, limits, "run");
 });
 
 test("structured reservations enforce request, run, and day limits atomically", async () => {

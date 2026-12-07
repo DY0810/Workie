@@ -302,6 +302,17 @@ export const metadata: Metadata = {
 
 const CRAWLER =/bot|crawl|spider|externalagent|externalhit|externalfetcher/i;
 
+// Public traffic must not reach the private database once per request; a role returning to the board can wait 5 minutes.
+// shortcut: per-instance memory, so each cold start reads once; fine while the private read is one small indexed query.
+let returnedMemo: { at: number; urls: Promise<string[]> } | null = null;
+function returnedUrls(now = Date.now()) {
+  if (!returnedMemo || now - returnedMemo.at > 5 * 60_000) {
+    const urls = Promise.resolve().then(() => returnedPostingUrls(getPrivateDb())).catch(() => { returnedMemo = null; return [] as string[]; });
+    returnedMemo = { at: now, urls };
+  }
+  return returnedMemo.urls;
+}
+
 export default async function Page({
   searchParams,
 }: {
@@ -338,7 +349,7 @@ export default async function Page({
   const now = Date.now();
   const db = getDb();
   // Roles Auto Apply gave up on come back here. The board still renders when the private store is down.
-  const returned = await Promise.resolve().then(() => returnedPostingUrls(getPrivateDb())).catch(() => []);
+  const returned = await returnedUrls();
 
   // In parallel: independent reads, and against Turso every await is a network round trip.
   const [fetched, total, lastRun] = await Promise.all([

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cleanLine, cleanText } from './profile.ts';
 import { APPLICATION_STATES, SAFE_STAGES } from './state.ts';
 import { OUTREACH_NOT_SENT, OUTREACH_STATES, OutreachTaskSchema } from './outreach-protocol.ts';
 
@@ -140,7 +141,8 @@ const reviewField = { label: z.string().min(1).max(1000), value: z.string().max(
   options: z.array(z.string().trim().min(1).max(300)).max(100).optional(), multiple: z.literal(true).optional() };
 const liveFields = z.array(z.strictObject(reviewField)).max(64);
 /** An answer the applicant changed in review: the worker types it in at submit. Only the server stores it; workers never send it. */
-export const ReviewEditSchema = z.union([z.string().trim().min(1).max(4000), z.boolean(), z.array(z.string().trim().min(1).max(300)).min(1).max(100)]);
+export const ReviewEditSchema = z.union([z.string().transform(cleanText).pipe(z.string().trim().min(1).max(4000)), z.boolean(),
+  z.array(z.string().transform(cleanLine).pipe(z.string().trim().min(1).max(300))).min(1).max(100)]);
 const reviewedFields = z.array(z.strictObject({ ...reviewField, edit: ReviewEditSchema.optional() })).max(64);
 export type ReviewedField = z.infer<typeof reviewedFields>[number];
 /** At most this many changed answers per form, so they fit the worker context's 64 answers beside the profile's. */

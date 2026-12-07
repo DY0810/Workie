@@ -236,7 +236,12 @@ export function structuredBudgetLedger(store: PrivateStore, clock: () => number 
           !runId.trim()) throw new ProviderError("PROVIDER_POLICY_INVALID");
       return withLock(async () => {
         const current = await read(), now = clock();
-        for (const [id, item] of Object.entries(current.reservations)) if (item.expiresAt <= now) delete current.reservations[id];
+        for (const [id, item] of Object.entries(current.reservations)) {
+          if (item.expiresAt > now) continue;
+          current.spentMicros += item.costMicros;
+          current.spentByRun[item.runId] = (current.spentByRun[item.runId] ?? 0) + item.costMicros;
+          delete current.reservations[id];
+        }
         const reservedDay = Object.values(current.reservations).reduce((sum, item) => sum + item.costMicros, 0);
         const reservedRun = Object.values(current.reservations).filter((item) => item.runId === runId).reduce((sum, item) => sum + item.costMicros, 0);
         if (costMicros > limits.perRequestMicros || current.spentMicros + reservedDay + costMicros > limits.perDayMicros ||

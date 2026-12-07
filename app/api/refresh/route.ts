@@ -22,6 +22,8 @@ import { desc } from 'drizzle-orm';
  */
 
 const LOG_DIR = join(process.cwd(), 'logs');
+// A finished cycle stands this long: the button is public, and back-to-back cycles cost Turso writes and Actions minutes.
+const COOLDOWN_MS = 15 * 60_000;
 const LOCK = join(LOG_DIR, '.refresh.lock');
 
 function hosted(): boolean {
@@ -143,6 +145,13 @@ export async function POST(request: Request) {
     // The pipeline runs in GitHub Actions; leave a request and nudge the workflow to start.
     if (needsTurso()) return Response.json({ error: 'database not configured' }, { status: 503 });
     try {
+      const latest = await getRefreshRequest(getDb());
+      if (latest?.completedAt && !latest.error && latest.completedAt.getTime() > Date.now() - COOLDOWN_MS) {
+        return Response.json({
+          hosted: true, queued: false, lastRunAt: await lastRunAt(),
+          dispatchConfigured: Boolean(process.env.WORKIE_GH_TOKEN?.trim()), dispatch: 'coalesced', request: publicRequest(latest),
+        } satisfies HostedRefreshStatus, { status: 202 });
+      }
       const by = new URL(request.url).searchParams.get('by')?.slice(0, 40) || null;
       const { request: entry, queued: created } = await requestRefresh(getDb(), by);
       // A later authenticated tick can recover a failed dispatch or an abandoned claim.

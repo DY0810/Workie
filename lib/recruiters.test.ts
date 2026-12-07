@@ -53,6 +53,13 @@ describe('findRecruiters', () => {
     expect(seen[0]).not.toContain('withwaymo');
   });
 
+  it('links only to LinkedIn, whatever host Hunter returns', async () => {
+    const body = { data: { domain: 'nuro.ai', emails: [{ value: 'kim@nuro.ai', first_name: 'Kim', last_name: 'Lo', position: 'Recruiter',
+      linkedin: 'https://evil.example/in/kim' }] } };
+    const result = await findRecruiters({ company: 'Nuro' }, { key: 'k4', fetch: fakeFetch(body, 200) });
+    expect(result.people[0]).toMatchObject({ email: 'kim@nuro.ai', linkedin: null });
+  });
+
   it('reports Hunter failures as unavailable, never throws', async () => {
     const result = await findRecruiters({ company: 'Nuro' }, { key: 'k3', fetch: fakeFetch({ errors: [] }, 429) });
     expect(result).toMatchObject({ lookup: 'unavailable', people: [] });
