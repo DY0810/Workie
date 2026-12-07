@@ -30,6 +30,7 @@ import { AppliedCheckbox } from "./applied-checkbox";
 import { AppliedSync } from "./applied-sync";
 import { AppHeader } from "./app-header";
 import { getPrivateDb } from "@/lib/private-db";
+import { CRAWLER } from "@/lib/crawler";
 import { returnedPostingUrls } from "@/lib/applications/runs";
 
 /**
@@ -300,7 +301,6 @@ export const metadata: Metadata = {
   twitter: { card: 'summary', title: SITE_TITLE, description: SITE_DESCRIPTION },
 };
 
-const CRAWLER =/bot|crawl|spider|externalagent|externalhit|externalfetcher/i;
 
 // Public traffic must not reach the private database once per request; a role returning to the board can wait 5 minutes.
 // shortcut: per-instance memory, so each cold start reads once; fine while the private read is one small indexed query.

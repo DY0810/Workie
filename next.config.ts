@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "node:path";
+import { CRAWLER_HEADER } from "./lib/crawler";
 
 const documentParserTrace = [
   './lib/applications/documents-parse-worker.mjs',
@@ -7,9 +8,6 @@ const documentParserTrace = [
   './node_modules/pako/**', './node_modules/tslib/**',
   './node_modules/yauzl/**', './node_modules/pend/**', './node_modules/sax/**',
 ];
-
-// Matched against the whole header, case by case: header conditions take no regex flags.
-const CRAWLER_AGENT = '.*(?:[Bb][Oo][Tt]|[Cc][Rr][Aa][Ww][Ll]|[Ss][Pp][Ii][Dd][Ee][Rr]|[Ee]xternal(?:agent|hit|fetcher)).*';
 
 const nextConfig: NextConfig = {
   // Next 15 dev/build use default webpack until libSQL native-loader tracing is
@@ -59,8 +57,8 @@ const nextConfig: NextConfig = {
         ],
       },
       // Not for crawlers: the board answers them with not-found on filtered views, and the CDN key has no user agent,
-      // so a cached crawler reply would be served to everyone on that URL. (Keep the pattern in step with CRAWLER in app/page.tsx.)
-      { source: '/', missing: [{ type: 'header', key: 'user-agent', value: CRAWLER_AGENT }], headers: [edge] },
+      // so a cached crawler reply would be served to everyone on that URL. (One word list decides both: lib/crawler.ts.)
+      { source: '/', missing: [{ type: 'header', key: 'user-agent', value: CRAWLER_HEADER }], headers: [edge] },
       { source: '/api/postings/:id', headers: [edge] },
     ];
   },
